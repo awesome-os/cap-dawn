@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "upstreamRepo": "https://dawn.googlesource.com/dawn",
+  "channel": "chromium/stable",
+  "upstreamRef": "refs/heads/main",
+  "buildMode": "shared-component",
+  "cmakeFlags": {
+    "BUILD_SHARED_LIBS": "ON",
+    "DAWN_ENABLE_VULKAN": "ON",
+    "DAWN_ENABLE_DESKTOP_GL": "OFF",
+    "DAWN_ENABLE_OPENGLES": "OFF",
+    "DAWN_BUILD_SAMPLES": "OFF",
+    "DAWN_BUILD_TESTS": "OFF",
+    "TINT_BUILD_TESTS": "OFF",
+    "DAWN_USE_WAYLAND": "ON"
+  },
+  "sharedLibraries": [
+    "libwebgpu_dawn.so",
+    "libdawn_native.so",
+    "libdawn_proc.so",
+    "libtint.so"
+  ],
+  "abiExports": [
+    "webgpu.device",
+    "webgpu.queue",
+    "dawn.native",
+    "tint.wgsl"
+  ]
+}

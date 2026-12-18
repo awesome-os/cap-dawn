@@ -1,0 +1,23 @@
+name: Upstream Sync — Dawn
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run upstream check without committing manifest updates"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  upstream-sync:
+    uses: awesome-os/.github/.github/workflows/capability-upstream-sync.yml@main
+    with:
+      sync_script: scripts/sync-upstream.mts
+      dry_run: ${{ inputs.dry_run || false }}

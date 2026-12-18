@@ -1,0 +1,16 @@
+{
+  "name": "@awesome-os/cap-dawn",
+  "version": "0.0.0-tbd76ea02.c9a425c5.2a0148d0.0",
+  "type": "module",
+  "description": "Awesome-OS Shared-Component WebGPU/Dawn and Tint WGSL Capability",
+  "exports": {
+    ".": "./src/index.mts",
+    "./capability": "./src/capability.mts"
+  },
+  "scripts": {
+    "test": "node --test tests/cap-dawn.test.mts",
+    "sync:upstream": "node scripts/sync-upstream.mts",
+    "build:prebuilt": "node scripts/build-prebuilt.mts --pack"
+  },
+  "license": "Apache-2.0"
+}
