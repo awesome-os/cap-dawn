@@ -34,7 +34,8 @@ const res = toolchain.syncAndPackPrebuilt({
   rootDir: root,
   repoSlug: 'awesome-os/cap-dawn',
   abiFiles: ['dawn.config.json'],
-  implFiles: ['src/index.mts', 'src/capability.mts'],
+  implFiles: ['src/index.mts', 'src/capability.mts', 'native/dawn_abi_shard.c'],
+  extraNativeArtifacts: [{ key: 'elf_x86_64', file: 'libawesome_dawn_abi.so' }],
   pack: args.includes('--pack'),
 });
 

@@ -1,12 +1,12 @@
 # Release OCI layers for awesome-os/cap-dawn (data-only, SHA-256 pinned)
-# Auto-maintained via SemVer-Triplet Algebra: 0.0.0-tbd76ea02.c9a425c5.2a0148d0.0
+# Auto-maintained via SemVer-Triplet Algebra: 0.0.0-tbd76ea02.c9a425c5.06160c1a.0
 abi=bd76ea02
 signature=c9a425c5
-impl=2a0148d0
-version=0.0.0-tbd76ea02.c9a425c5.2a0148d0.0
-release=https://github.com/awesome-os/cap-dawn/releases/download/v0.0.0-tbd76ea02.c9a425c5.2a0148d0.0
-source_commit=3be8a1571a5913d77e9a46cd8767db9bf5893944
-win32_x86_64=8f73e3d6eaaec722c1904bb94eab84ec9cb3262a3b469b2df856ff5c64485a4c
-linux_x86_64=8f73e3d6eaaec722c1904bb94eab84ec9cb3262a3b469b2df856ff5c64485a4c
-linux_aarch64=8f73e3d6eaaec722c1904bb94eab84ec9cb3262a3b469b2df856ff5c64485a4c
-darwin_arm64=8f73e3d6eaaec722c1904bb94eab84ec9cb3262a3b469b2df856ff5c64485a4c
+impl=06160c1a
+version=0.0.0-tbd76ea02.c9a425c5.06160c1a.0
+release=https://github.com/awesome-os/cap-dawn/releases/download/v0.0.0-tbd76ea02.c9a425c5.06160c1a.0
+source_commit=fba442c937cdd16e28ba7bb9c2cf0069fb80fb48
+win32_x86_64=1c100cc235325def75194bc9f5ce3f1f3adae82d9386a2a1e2abd6fdd92e712c
+linux_x86_64=1c100cc235325def75194bc9f5ce3f1f3adae82d9386a2a1e2abd6fdd92e712c
+linux_aarch64=1c100cc235325def75194bc9f5ce3f1f3adae82d9386a2a1e2abd6fdd92e712c
+darwin_arm64=1c100cc235325def75194bc9f5ce3f1f3adae82d9386a2a1e2abd6fdd92e712c

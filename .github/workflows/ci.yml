@@ -14,3 +14,56 @@ jobs:
     uses: awesome-os/.github/.github/workflows/capability-ci.yml@main
     with:
       run_native_build: true
+
+  native-elf64:
+    name: Native ELF64 Shared Library (Clang + LLD + ccache)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout capability repository
+        uses: actions/checkout@v4
+
+      - name: Checkout awesome-os/buildchain
+        uses: actions/checkout@v4
+        with:
+          repository: awesome-os/buildchain
+          path: .buildchain
+
+      - name: Setup Node.js 24 (Native TS)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Clang + LLD + ccache
+        run: sudo apt-get update && sudo apt-get install -y clang lld ccache
+
+      - name: Restore ccache Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-cap-dawn-${{ runner.os }}-${{ hashFiles('native/*.c') }}
+          restore-keys: |
+            ccache-cap-dawn-${{ runner.os }}-
+
+      - name: Compile libawesome_dawn_abi.so (ELF64)
+        run: |
+          node scripts/build-native.mts
+          ccache -s
+
+      - name: Pack SemVer-Triplet Prebuilt Manifest with ELF64 SHA-256
+        run: |
+          node scripts/build-prebuilt.mts --pack
+          grep -q '^elf_x86_64=[a-f0-9]\{64\}$' prebuilt/manifest
+
+      - name: Run Capability Tests
+        run: npm test
+
+      - name: Upload ELF64 Shared Library & Prebuilt Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cap-dawn-elf64-prebuilt
+          path: |
+            prebuilt/manifest
+            dist/libawesome_dawn_abi.so
+            dist/oci-image-manifest.json
+            dist/SHA256SUMS.txt
+            dist/*.oci.json

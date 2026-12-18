@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -119,4 +120,13 @@ test('sync-upstream.mts supports AWESOME_SYNC_DRY_RUN=true and emits JSON summar
   assert.equal(summary.changed, false);
   assert.equal(summary.rebuildNeeded, false);
   assert.ok(typeof summary.upstreamRef === 'string' && summary.upstreamRef.length > 0);
+});
+
+test('native/dawn_abi_shard.c exports required freestanding C11 ABI entrypoints', () => {
+  const cSource = readFileSync(join(root, 'native', 'dawn_abi_shard.c'), 'utf8');
+  assert.ok(cSource.includes('awesome_dawn_abi_version'));
+  assert.ok(cSource.includes('awesome_dawn_select_backend'));
+  assert.ok(cSource.includes('awesome_dawn_align_buffer'));
+  const buildNative = readFileSync(join(root, 'scripts', 'build-native.mts'), 'utf8');
+  assert.ok(buildNative.includes('libawesome_dawn_abi.so'));
 });

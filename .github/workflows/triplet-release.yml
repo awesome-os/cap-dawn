@@ -10,4 +10,89 @@ permissions:
 
 jobs:
   triplet-release:
-    uses: awesome-os/.github/.github/workflows/capability-triplet-release.yml@main
+    name: Build ELF64, Pack SemVer-Triplet & Publish Verified Release
+    runs-on: ubuntu-latest
+    if: "!contains(github.event.head_commit.message, '[skip ci]')"
+    steps:
+      - name: Checkout capability repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout awesome-os/buildchain
+        uses: actions/checkout@v4
+        with:
+          repository: awesome-os/buildchain
+          path: .buildchain
+
+      - name: Setup Node.js 24 (Native TS)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install Clang + LLD + ccache
+        run: sudo apt-get update && sudo apt-get install -y clang lld ccache
+
+      - name: Restore ccache Cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-cap-dawn-${{ runner.os }}-${{ hashFiles('native/*.c') }}
+          restore-keys: |
+            ccache-cap-dawn-${{ runner.os }}-
+
+      - name: Compile libawesome_dawn_abi.so (ELF64)
+        run: |
+          node scripts/build-native.mts
+          ccache -s
+
+      - name: Compute SemVer-Triplet & Pack OCI Layers + ELF64 SHA-256
+        id: prebuilt
+        shell: bash
+        run: |
+          OUT=$(node scripts/build-prebuilt.mts --pack)
+          echo "$OUT"
+          TAG=$(node -e "console.log(JSON.parse(process.argv[1]).tag)" "$OUT")
+          VER=$(node -e "console.log(JSON.parse(process.argv[1]).version)" "$OUT")
+          SHA=$(node -e "console.log(JSON.parse(process.argv[1]).sha256)" "$OUT")
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Verify Capability Tests
+        run: npm test
+
+      - name: Auto-Commit SemVer-Triplet Manifest Sync
+        shell: bash
+        run: |
+          git config user.name "awesome-os-bot"
+          git config user.email "bot@awesome-os.dev"
+          if ! git diff --quiet -- package.json manifest.json prebuilt/manifest; then
+            git add package.json manifest.json prebuilt/manifest
+            git commit -m "chore(manifest): sync SemVer-Triplet ${{ steps.prebuilt.outputs.version }} [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Publish Verified GitHub Release with ELF64 Shared Library
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="${{ steps.prebuilt.outputs.tag }}"
+          VER="${{ steps.prebuilt.outputs.version }}"
+          SHA="${{ steps.prebuilt.outputs.sha256 }}"
+          ASSETS=(
+            prebuilt/manifest
+            dist/libawesome_dawn_abi.so
+            dist/oci-image-manifest.json
+            dist/SHA256SUMS.txt
+            dist/*.oci.json
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+          else
+            gh release create "$TAG" \
+              "${ASSETS[@]}" \
+              --title "awesome-os/cap-dawn $TAG" \
+              --notes "Verified Awesome-OS Shared WebGPU/Dawn ELF64 + SemVer-Triplet OCI-CAS release (\`$VER\`, SHA-256 \`$SHA\`)."
+          fi
