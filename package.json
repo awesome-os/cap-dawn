@@ -1,6 +1,6 @@
 {
   "name": "@awesome-os/cap-dawn",
-  "version": "0.0.0-tbd76ea02.c9a425c5.06160c1a.0",
+  "version": "0.0.0-tc61278bf.c9a425c5.06160c1a.0",
   "type": "module",
   "description": "Awesome-OS Shared-Component WebGPU/Dawn and Tint WGSL Capability",
   "exports": {

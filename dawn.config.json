@@ -25,5 +25,6 @@
     "webgpu.queue",
     "dawn.native",
     "tint.wgsl"
-  ]
+  ],
+  "upstreamCommit": "36527e562caf4214f89dece3cf62370cf47980ca"
 }
