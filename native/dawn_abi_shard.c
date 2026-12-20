@@ -10,7 +10,9 @@
  */
 #include <stdint.h>
 
-#if defined(__GNUC__) || defined(__clang__)
+#if defined(_WIN32)
+#define AWESOME_DAWN_EXPORT __declspec(dllexport)
+#elif defined(__GNUC__) || defined(__clang__)
 #define AWESOME_DAWN_EXPORT __attribute__((visibility("default")))
 #else
 #define AWESOME_DAWN_EXPORT
