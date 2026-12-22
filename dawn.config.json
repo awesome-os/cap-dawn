@@ -26,5 +26,5 @@
     "dawn.native",
     "tint.wgsl"
   ],
-  "upstreamCommit": "08ce7086e35ffafb3058289d36752e6a2882fb54"
+  "upstreamCommit": "8825cfbc903fa33cd2a205b8d85ee58855ce3439"
 }
