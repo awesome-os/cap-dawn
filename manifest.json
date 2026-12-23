@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.awesome-os.cap-dawn",
   "name": "Awesome-OS Shared WebGPU/Dawn Capability",
-  "version": "0.0.0-t7e364b40.c9a425c5.84b6dba8.0",
+  "version": "0.0.0-te776803f.c9a425c5.84b6dba8.0",
   "license": "Apache-2.0",
   "author": "awesome-os",
   "description": "Shared-component WebGPU/Dawn and Tint WGSL runtime capability built once with BUILD_SHARED_LIBS=ON for reuse by cap-chromium-content, the Osmium compositor, and future ChromeOS/Ash extensions.",
@@ -24,7 +24,7 @@
   },
   "prebuilt": "prebuilt/manifest",
   "triplet": {
-    "abi": "7e364b40",
+    "abi": "e776803f",
     "signature": "c9a425c5",
     "impl": "84b6dba8"
   },
