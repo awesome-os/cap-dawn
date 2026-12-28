@@ -1,0 +1,111 @@
+name: Build Upstream Dawn (Opt-In)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Upstream Dawn commit/ref override (defaults to dawn.config.json upstreamCommit)"
+        required: false
+        type: string
+        default: ""
+      build_type:
+        description: "CMake build type"
+        required: false
+        type: choice
+        options:
+          - Release
+          - RelWithDebInfo
+        default: Release
+
+permissions:
+  contents: read
+
+jobs:
+  build-upstream-dawn:
+    name: Build libwebgpu_dawn (Linux x86_64, Shared Component)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout capability repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential clang lld cmake ninja-build python3 git ccache pkg-config \
+            libvulkan-dev vulkan-tools \
+            libwayland-dev wayland-protocols libxkbcommon-dev \
+            libx11-dev libx11-xcb-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libgl1-mesa-dev mesa-common-dev
+
+      - name: Resolve Dawn commit and CMake flags from dawn.config.json
+        id: config
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const cfg = JSON.parse(fs.readFileSync("dawn.config.json", "utf8"));
+            const ref = process.env.INPUT_REF || cfg.upstreamCommit || "main";
+            const flags = Object.entries(cfg.cmakeFlags)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([k, v]) => `-D${k}=${v}`)
+              .join(" ");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `repo=${cfg.upstreamRepo}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `ref=${ref}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `cmake_flags=${flags}\n`);
+          '
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-upstream-dawn-linux-x86_64-${{ steps.config.outputs.ref }}
+          restore-keys: |
+            ccache-upstream-dawn-linux-x86_64-
+
+      - name: Clone upstream Dawn
+        run: |
+          mkdir -p .upstream
+          git clone --depth 1 "${{ steps.config.outputs.repo }}" .upstream/dawn
+          cd .upstream/dawn
+          git fetch --depth 1 origin "${{ steps.config.outputs.ref }}"
+          git checkout FETCH_HEAD
+          python3 tools/fetch_dawn_dependencies.py --use-test-deps=false
+
+      - name: Configure and build shared libwebgpu_dawn
+        run: |
+          cmake -S .upstream/dawn -B .upstream/build -G Ninja \
+            -DCMAKE_BUILD_TYPE="${{ inputs.build_type }}" \
+            -DCMAKE_C_COMPILER=clang \
+            -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld \
+            -DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld \
+            ${{ steps.config.outputs.cmake_flags }}
+          cmake --build .upstream/build --target webgpu_dawn dawn_native dawn_proc tint_lang_wgsl_reader tint_lang_wgsl_writer -j"$(nproc)" || \
+            cmake --build .upstream/build --target webgpu_dawn -j"$(nproc)"
+          ccache -s
+
+      - name: Collect built shared libraries and checksums
+        run: |
+          mkdir -p dist/upstream-dawn
+          find .upstream/build -maxdepth 4 -type f \( -name "libwebgpu_dawn.so*" -o -name "libdawn_native.so*" -o -name "libdawn_proc.so*" -o -name "libtint*.so*" \) -exec cp -L {} dist/upstream-dawn/ \;
+          ls -lh dist/upstream-dawn/
+          (cd dist/upstream-dawn && sha256sum * > SHA256SUMS.txt)
+          cat dist/upstream-dawn/SHA256SUMS.txt
+
+      - name: Upload upstream Dawn shared libraries
+        uses: actions/upload-artifact@v4
+        with:
+          name: upstream-dawn-linux-x86_64-${{ steps.config.outputs.ref }}
+          path: dist/upstream-dawn/
+          if-no-files-found: error
+          retention-days: 30

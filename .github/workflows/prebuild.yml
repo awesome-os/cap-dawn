@@ -1,0 +1,20 @@
+name: Prebuild — Native Shared Library
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prebuild:
+    uses: awesome-os/maintenance-workflows/.github/workflows/reusable-prebuild.yml@main
+    with:
+      build_cmd: 'node scripts/build-native.mts'
+      artifact_glob: 'dist/dawn_abi_shard.*'
+      capability_id: 'io.github.awesome-os.cap-dawn'
+      include_macos: false
