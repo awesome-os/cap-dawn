@@ -89,7 +89,9 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld \
             -DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld \
-            ${{ steps.config.outputs.cmake_flags }}
+            ${{ steps.config.outputs.cmake_flags }} \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DDAWN_BUILD_MONOLITHIC_LIBRARY=SHARED
           cmake --build .upstream/build --target webgpu_dawn dawn_native dawn_proc tint_lang_wgsl_reader tint_lang_wgsl_writer -j"$(nproc)" || \
             cmake --build .upstream/build --target webgpu_dawn -j"$(nproc)"
           ccache -s
