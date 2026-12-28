@@ -1,0 +1,87 @@
+name: Verify & Promote Upstream Dawn ABI
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_run_id:
+        description: Completed Build Upstream Dawn run ID
+        type: string
+        default: '52257587602'
+      release_tag:
+        description: GitHub Release tag to attach upstream .so assets to
+        type: string
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  verify-and-promote:
+    name: Verify libwebgpu_dawn.so -> isUpstreamGpu=true & attach to release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download green upstream Dawn artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.upstream_run_id }}
+        run: |
+          set -euo pipefail
+          START_MS=$(date +%s%3N)
+          mkdir -p upstream-dawn
+          gh run download "$RUN_ID" --repo "${{ github.repository }}" --dir upstream-dawn
+          ls -lhR upstream-dawn
+          echo "[timing] download-upstream-dawn -> $(( $(date +%s%3N) - START_MS )) ms"
+
+      - name: Compile dawn_abi_shard.so & dawn_backend_loader
+        run: |
+          set -euo pipefail
+          START_MS=$(date +%s%3N)
+          mkdir -p dist
+          clang -std=c11 -O2 -shared -fPIC -Wall -Wextra -Wpedantic -Werror \
+            native/dawn_abi_shard.c -o dist/libawesome_dawn_abi.so
+          clang -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
+            native/dawn_backend_loader.c dist/libawesome_dawn_abi.so \
+            -Wl,-rpath,'$ORIGIN' -ldl -o dist/dawn_backend_loader
+          echo "[timing] compile-loader -> $(( $(date +%s%3N) - START_MS )) ms"
+
+      - name: Verify live dlopen -> isUpstreamGpu=true
+        run: |
+          set -euo pipefail
+          DAWN_SO="$(find upstream-dawn -type f -name 'libwebgpu_dawn.so*' | head -n 1)"
+          test -n "$DAWN_SO"
+          echo "Testing upstream library: $DAWN_SO"
+          OUT="$(./dist/dawn_backend_loader --lib "$DAWN_SO" --selftest)"
+          echo "$OUT"
+          node -e '
+            const fs = require("node:fs");
+            const out = JSON.parse(process.argv[1]);
+            console.log(`backend=${out.backend} isUpstreamGpu=${out.isUpstreamGpu} wgpuCreateInstance=${out.symbols?.wgpuCreateInstance}`);
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+                `### Upstream Dawn Live Verification\n\`\`\`json\n${JSON.stringify(out, null, 2)}\n\`\`\`\n`);
+            }
+            if (out.isUpstreamGpu !== true) {
+              console.error("FAIL: expected isUpstreamGpu === true");
+              process.exit(1);
+            }
+          ' "$OUT"
+
+      - name: Attach upstream Dawn binaries to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p promote
+          find upstream-dawn -type f \( -name 'libwebgpu_dawn*.so*' -o -name 'libdawn*.so*' -o -name 'libtint*.so*' -o -name 'SHA256SUMS.txt' \) -exec cp -L {} promote/ \;
+          if [ -f promote/SHA256SUMS.txt ]; then
+            mv promote/SHA256SUMS.txt promote/SHA256SUMS-upstream-dawn.txt
+          fi
+          ls -lh promote/
+          gh release upload "$TAG" promote/* --repo "${{ github.repository }}" --clobber
