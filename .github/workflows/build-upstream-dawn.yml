@@ -77,7 +77,7 @@ jobs:
           cd .upstream/dawn
           git fetch --depth 1 origin "${{ steps.config.outputs.ref }}"
           git checkout FETCH_HEAD
-          python3 tools/fetch_dawn_dependencies.py --use-test-deps=false
+          python3 tools/fetch_dawn_dependencies.py
 
       - name: Configure and build shared libwebgpu_dawn
         run: |
