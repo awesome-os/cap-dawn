@@ -1,0 +1,39 @@
+name: CI — aos-wgpu (Strict C11 + ASan/UBSan)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'native/aos-wgpu/**'
+      - '.github/workflows/aos-wgpu-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'native/aos-wgpu/**'
+      - '.github/workflows/aos-wgpu-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aos-wgpu-ci-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linux-c11-sanitized:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compile & run strict ISO C11 + ASan/UBSan smoke suite
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined \
+            native/aos-wgpu/aos_wgpu_core.c native/aos-wgpu/wgpu_abi_smoke.c \
+            -o /tmp/wgpu_abi_smoke
+          /tmp/wgpu_abi_smoke
+      - name: Build stripped libaos-wgpu-linux-x64.so
+        run: |
+          cc -std=c11 -O2 -fPIC -shared -Wall -Wextra -Wpedantic -Werror \
+            native/aos-wgpu/aos_wgpu_core.c \
+            -o /tmp/libaos-wgpu-linux-x64.so
+          strip --strip-unneeded /tmp/libaos-wgpu-linux-x64.so
+          ls -lh /tmp/libaos-wgpu-linux-x64.so
