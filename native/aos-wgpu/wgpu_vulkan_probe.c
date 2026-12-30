@@ -86,8 +86,11 @@ int main(void) {
     return 0;
   }
 
-  PFN_vkGetInstanceProcAddr get_ipa =
-      (PFN_vkGetInstanceProcAddr)aos_vk_sym(lib, "vkGetInstanceProcAddr");
+  PFN_vkGetInstanceProcAddr get_ipa = NULL;
+  {
+    void *sym = aos_vk_sym(lib, "vkGetInstanceProcAddr");
+    memcpy(&get_ipa, &sym, sizeof(get_ipa));
+  }
   if (!get_ipa) {
     printf("{\"schema\":\"awesome-os/aos-wgpu-vulkan-probe/v1\",\"vkLoaderFound\":true,"
            "\"deviceCount\":0,\"error\":\"missing-vkGetInstanceProcAddr\",\"isNativeGpuVerified\":false}\n");
