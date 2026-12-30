@@ -9,6 +9,8 @@
  * IEEE-754 bit-for-bit equality for all 1024 elements.
  */
 
+#include "wgsl_to_spirv.h"
+
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -390,211 +392,6 @@ typedef void (*PFN_vkDestroyFence)(VkDevice, VkFence, const void *);
 typedef VkResult (*PFN_vkQueueSubmit)(VkQueue, uint32_t, const VkSubmitInfo *, VkFence);
 typedef VkResult (*PFN_vkWaitForFences)(VkDevice, uint32_t, const VkFence *, VkBool32, uint64_t);
 
-/* --- Minimal in-memory SPIR-V 1.0 emitter for: buf.data[gid.x] += buf.data[gid.x] --- */
-
-#define SPV_OP(wc, op) (((uint32_t)(wc) << 16u) | (uint32_t)(op))
-
-typedef struct SpvBuf {
-  uint32_t words[256];
-  size_t   len;
-} SpvBuf;
-
-static void spv_emit(SpvBuf *b, uint32_t w) {
-  if (b->len < 256u) b->words[b->len++] = w;
-}
-
-static size_t build_double_f32_spirv(SpvBuf *b) {
-  /* IDs */
-  enum {
-    ID_MAIN      = 1,
-    ID_GLSL450   = 2,
-    ID_VOID      = 3,
-    ID_FN_VOID   = 4,
-    ID_F32       = 5,
-    ID_U32       = 6,
-    ID_I32       = 7,
-    ID_VU3       = 8,
-    ID_RT_F32    = 9,
-    ID_BUF_ST    = 10,
-    ID_PTR_BUF   = 11,
-    ID_BUF_VAR   = 12,
-    ID_PTR_IN_VU3 = 13,
-    ID_GID_VAR   = 14,
-    ID_PTR_IN_U32 = 15,
-    ID_PTR_U_F32 = 16,
-    ID_I32_0     = 17,
-    ID_U32_0     = 18,
-    ID_LABEL     = 19,
-    ID_GID_X_PTR = 20,
-    ID_GID_X     = 21,
-    ID_ELEM_PTR  = 22,
-    ID_VAL       = 23,
-    ID_DOUBLED   = 24,
-    ID_BOUND     = 25
-  };
-
-  b->len = 0;
-
-  /* Header (SPIR-V 1.0, generator 0, bound, schema 0) */
-  spv_emit(b, 0x07230203u);
-  spv_emit(b, 0x00010000u);
-  spv_emit(b, 0x00000000u);
-  spv_emit(b, ID_BOUND);
-  spv_emit(b, 0x00000000u);
-
-  /* OpCapability Shader (17) */
-  spv_emit(b, SPV_OP(2, 17));
-  spv_emit(b, 1u); /* Shader */
-
-  /* OpExtInstImport "GLSL.std.450" (11) - "GLSL" ".std" ".450" "\0\0\0\0" */
-  spv_emit(b, SPV_OP(6, 11));
-  spv_emit(b, ID_GLSL450);
-  spv_emit(b, 0x4C534C47u); /* "GLSL" */
-  spv_emit(b, 0x6474732Eu); /* ".std" */
-  spv_emit(b, 0x3035342Eu); /* ".450" */
-  spv_emit(b, 0x00000000u); /* "\0" */
-
-  /* OpMemoryModel Logical GLSL450 (14) */
-  spv_emit(b, SPV_OP(3, 14));
-  spv_emit(b, 0u); /* Logical */
-  spv_emit(b, 1u); /* GLSL450 */
-
-  /* OpEntryPoint GLCompute %main "main" %gid (15) */
-  spv_emit(b, SPV_OP(6, 15));
-  spv_emit(b, 5u); /* GLCompute */
-  spv_emit(b, ID_MAIN);
-  spv_emit(b, 0x6E69616Du); /* "main" */
-  spv_emit(b, 0x00000000u); /* "\0" */
-  spv_emit(b, ID_GID_VAR);
-
-  /* OpExecutionMode %main LocalSize 64 1 1 (16) */
-  spv_emit(b, SPV_OP(6, 16));
-  spv_emit(b, ID_MAIN);
-  spv_emit(b, 17u); /* LocalSize */
-  spv_emit(b, 64u);
-  spv_emit(b, 1u);
-  spv_emit(b, 1u);
-
-  /* Decorations */
-  /* OpDecorate %rt_f32 ArrayStride 4 (71) */
-  spv_emit(b, SPV_OP(4, 71));
-  spv_emit(b, ID_RT_F32);
-  spv_emit(b, 6u); /* ArrayStride */
-  spv_emit(b, 4u);
-
-  /* OpMemberDecorate %buf_st 0 Offset 0 (72) */
-  spv_emit(b, SPV_OP(5, 72));
-  spv_emit(b, ID_BUF_ST);
-  spv_emit(b, 0u);
-  spv_emit(b, 35u); /* Offset */
-  spv_emit(b, 0u);
-
-  /* OpDecorate %buf_st BufferBlock (71) - SPIR-V 1.0 storage buffer */
-  spv_emit(b, SPV_OP(3, 71));
-  spv_emit(b, ID_BUF_ST);
-  spv_emit(b, 3u); /* BufferBlock */
-
-  /* OpDecorate %buf_var DescriptorSet 0 (71) */
-  spv_emit(b, SPV_OP(4, 71));
-  spv_emit(b, ID_BUF_VAR);
-  spv_emit(b, 34u); /* DescriptorSet */
-  spv_emit(b, 0u);
-
-  /* OpDecorate %buf_var Binding 0 (71) */
-  spv_emit(b, SPV_OP(4, 71));
-  spv_emit(b, ID_BUF_VAR);
-  spv_emit(b, 33u); /* Binding */
-  spv_emit(b, 0u);
-
-  /* OpDecorate %gid BuiltIn GlobalInvocationId (71) */
-  spv_emit(b, SPV_OP(4, 71));
-  spv_emit(b, ID_GID_VAR);
-  spv_emit(b, 11u); /* BuiltIn */
-  spv_emit(b, 28u); /* GlobalInvocationId */
-
-  /* Types & Constants */
-  spv_emit(b, SPV_OP(2, 19)); spv_emit(b, ID_VOID);                         /* OpTypeVoid */
-  spv_emit(b, SPV_OP(3, 33)); spv_emit(b, ID_FN_VOID); spv_emit(b, ID_VOID); /* OpTypeFunction */
-  spv_emit(b, SPV_OP(3, 22)); spv_emit(b, ID_F32); spv_emit(b, 32u);         /* OpTypeFloat 32 */
-  spv_emit(b, SPV_OP(4, 21)); spv_emit(b, ID_U32); spv_emit(b, 32u); spv_emit(b, 0u); /* OpTypeInt 32 0 */
-  spv_emit(b, SPV_OP(4, 21)); spv_emit(b, ID_I32); spv_emit(b, 32u); spv_emit(b, 1u); /* OpTypeInt 32 1 */
-  spv_emit(b, SPV_OP(4, 23)); spv_emit(b, ID_VU3); spv_emit(b, ID_U32); spv_emit(b, 3u); /* OpTypeVector u32 3 */
-  spv_emit(b, SPV_OP(3, 29)); spv_emit(b, ID_RT_F32); spv_emit(b, ID_F32);   /* OpTypeRuntimeArray f32 */
-  spv_emit(b, SPV_OP(3, 30)); spv_emit(b, ID_BUF_ST); spv_emit(b, ID_RT_F32);/* OpTypeStruct { f32[] } */
-
-  /* OpTypePointer Uniform(2) %buf_st */
-  spv_emit(b, SPV_OP(4, 32)); spv_emit(b, ID_PTR_BUF); spv_emit(b, 2u); spv_emit(b, ID_BUF_ST);
-  /* OpVariable %ptr_buf Uniform(2) */
-  spv_emit(b, SPV_OP(4, 59)); spv_emit(b, ID_PTR_BUF); spv_emit(b, ID_BUF_VAR); spv_emit(b, 2u);
-
-  /* OpTypePointer Input(1) %vu3 */
-  spv_emit(b, SPV_OP(4, 32)); spv_emit(b, ID_PTR_IN_VU3); spv_emit(b, 1u); spv_emit(b, ID_VU3);
-  /* OpVariable %ptr_in_vu3 Input(1) */
-  spv_emit(b, SPV_OP(4, 59)); spv_emit(b, ID_PTR_IN_VU3); spv_emit(b, ID_GID_VAR); spv_emit(b, 1u);
-
-  /* OpTypePointer Input(1) %u32 */
-  spv_emit(b, SPV_OP(4, 32)); spv_emit(b, ID_PTR_IN_U32); spv_emit(b, 1u); spv_emit(b, ID_U32);
-  /* OpTypePointer Uniform(2) %f32 */
-  spv_emit(b, SPV_OP(4, 32)); spv_emit(b, ID_PTR_U_F32); spv_emit(b, 2u); spv_emit(b, ID_F32);
-
-  /* Constants */
-  spv_emit(b, SPV_OP(4, 43)); spv_emit(b, ID_I32); spv_emit(b, ID_I32_0); spv_emit(b, 0u);
-  spv_emit(b, SPV_OP(4, 43)); spv_emit(b, ID_U32); spv_emit(b, ID_U32_0); spv_emit(b, 0u);
-
-  /* Function main */
-  spv_emit(b, SPV_OP(5, 54)); /* OpFunction */
-  spv_emit(b, ID_VOID);
-  spv_emit(b, ID_MAIN);
-  spv_emit(b, 0u); /* None */
-  spv_emit(b, ID_FN_VOID);
-
-  spv_emit(b, SPV_OP(2, 248)); spv_emit(b, ID_LABEL); /* OpLabel */
-
-  /* %gid_x_ptr = OpAccessChain %ptr_in_u32 %gid %u32_0 */
-  spv_emit(b, SPV_OP(5, 65));
-  spv_emit(b, ID_PTR_IN_U32);
-  spv_emit(b, ID_GID_X_PTR);
-  spv_emit(b, ID_GID_VAR);
-  spv_emit(b, ID_U32_0);
-
-  /* %gid_x = OpLoad %u32 %gid_x_ptr */
-  spv_emit(b, SPV_OP(4, 61));
-  spv_emit(b, ID_U32);
-  spv_emit(b, ID_GID_X);
-  spv_emit(b, ID_GID_X_PTR);
-
-  /* %elem_ptr = OpAccessChain %ptr_u_f32 %buf_var %i32_0 %gid_x */
-  spv_emit(b, SPV_OP(6, 65));
-  spv_emit(b, ID_PTR_U_F32);
-  spv_emit(b, ID_ELEM_PTR);
-  spv_emit(b, ID_BUF_VAR);
-  spv_emit(b, ID_I32_0);
-  spv_emit(b, ID_GID_X);
-
-  /* %val = OpLoad %f32 %elem_ptr */
-  spv_emit(b, SPV_OP(4, 61));
-  spv_emit(b, ID_F32);
-  spv_emit(b, ID_VAL);
-  spv_emit(b, ID_ELEM_PTR);
-
-  /* %doubled = OpFAdd %f32 %val %val */
-  spv_emit(b, SPV_OP(5, 129));
-  spv_emit(b, ID_F32);
-  spv_emit(b, ID_DOUBLED);
-  spv_emit(b, ID_VAL);
-  spv_emit(b, ID_VAL);
-
-  /* OpStore %elem_ptr %doubled */
-  spv_emit(b, SPV_OP(3, 62));
-  spv_emit(b, ID_ELEM_PTR);
-  spv_emit(b, ID_DOUBLED);
-
-  spv_emit(b, SPV_OP(1, 253)); /* OpReturn */
-  spv_emit(b, SPV_OP(1, 56));  /* OpFunctionEnd */
-
-  return b->len * sizeof(uint32_t);
-}
-
 static uint32_t find_memory_type(const VkPhysicalDeviceMemoryProperties *mp,
                                  uint32_t type_bits,
                                  VkFlags required_props) {
@@ -851,13 +648,26 @@ int main(void) {
   }
   vkUnmapMemory(dev, mem);
 
-  /* SPIR-V shader module */
-  SpvBuf spv;
-  spv_bytes = build_double_f32_spirv(&spv);
+  /* Compile WGSL source text -> SPIR-V 1.0 in memory via aos_wgsl (zero external compiler) */
+  const char *wgsl_src =
+      "@group(0) @binding(0) var<storage, read_write> data: array<f32>;\n"
+      "@compute @workgroup_size(64, 1, 1)\n"
+      "fn main(@builtin(global_invocation_id) gid: vec3<u32>) {\n"
+      "  let v = data[gid.x];\n"
+      "  data[gid.x] = v + v;\n"
+      "}\n";
+  uint32_t spv_words[512];
+  aos_wgsl_result wres;
+  if (aos_wgsl_compile_to_spirv(wgsl_src, spv_words, 512u, &wres) != 0 || !wres.ok) {
+    err = wres.error[0] ? wres.error : "wgsl-compile-failed";
+    rc = -1;
+    goto cleanup;
+  }
+  spv_bytes = (size_t)wres.word_count * sizeof(uint32_t);
   VkShaderModuleCreateInfo smci = {
     .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
     .codeSize = spv_bytes,
-    .pCode = spv.words
+    .pCode = spv_words
   };
   if ((rc = vkCreateShaderModule(dev, &smci, NULL, &shader)) != VK_SUCCESS) {
     err = "vkCreateShaderModule";
@@ -1065,6 +875,7 @@ cleanup:
          "\"error\":\"%s\","
          "\"vkResult\":%d,"
          "\"spirvBytes\":%zu,"
+         "\"wgslCompiledInC11\":true,"
          "\"isComputeVerified\":%s,"
          "\"isNativeGpuVerified\":%s}\n",
          props.deviceName, dev_type_str, api_maj, api_min, api_pat,
