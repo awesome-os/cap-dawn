@@ -30,6 +30,12 @@ jobs:
             native/aos-wgpu/aos_wgpu_core.c native/aos-wgpu/wgpu_abi_smoke.c \
             -o /tmp/wgpu_abi_smoke
           /tmp/wgpu_abi_smoke
+      - name: Compile & run zero-SDK Vulkan dynamic loader probe
+        run: |
+          cc -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror \
+            native/aos-wgpu/wgpu_vulkan_probe.c -ldl \
+            -o /tmp/wgpu_vulkan_probe
+          /tmp/wgpu_vulkan_probe
       - name: Build stripped libaos-wgpu-linux-x64.so
         run: |
           cc -std=c11 -O2 -fPIC -shared -Wall -Wextra -Wpedantic -Werror \
